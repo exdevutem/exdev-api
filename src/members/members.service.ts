@@ -29,8 +29,12 @@ export class MembersService {
     private readonly iam?: IamService,
   ) {}
 
-  async findPublic(rawLimit?: string) {
+  async findPublic(rawLimit?: string, rawOffset?: string) {
     const limit = this.parseLimit(rawLimit);
+    const offset = Number(rawOffset ?? 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
+      throw new BadRequestException('offset debe ser un entero no negativo válido');
+    }
     const { rows } = await this.pool.query(
       `
         SELECT
@@ -57,10 +61,10 @@ export class MembersService {
         FROM public.miembros m
         WHERE m.estado = 'activo'
           AND m.perfil_publico = true
-        ORDER BY m.nombre
-        LIMIT $1;
+        ORDER BY m.nombre, m.id
+        LIMIT $1 OFFSET $2;
       `,
-      [limit],
+      [limit, offset],
     );
 
     return { data: rows };
