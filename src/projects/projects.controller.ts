@@ -6,8 +6,8 @@ export class ProjectsController {
   constructor(private readonly projectsService: ProjectsService) {}
 
   @Get()
-  findPublic(@Query('limit') limit?: string, @Query('featured') featured?: string) {
-    return this.projectsService.findPublic(limit, featured);
+  findPublic(@Query('limit') limit?: string, @Query('featured') featured?: string, @Query('offset') offset?: string) {
+    return this.projectsService.findPublic(limit, featured, offset);
   }
 
   // TODO(IAM): proteger este endpoint antes de habilitarlo en producción.

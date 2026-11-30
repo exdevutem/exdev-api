@@ -6,8 +6,8 @@ export class MembersController {
   constructor(private readonly membersService: MembersService) {}
 
   @Get()
-  findPublic(@Query('limit') limit?: string) {
-    return this.membersService.findPublic(limit);
+  findPublic(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.membersService.findPublic(limit, offset);
   }
 
   // TODO(IAM): proteger este endpoint antes de habilitarlo en producción.

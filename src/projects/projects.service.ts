@@ -6,8 +6,12 @@ import { PG_POOL } from '../shared/connections/database.module';
 export class ProjectsService {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
 
-  async findPublic(rawLimit?: string, rawFeatured?: string) {
+  async findPublic(rawLimit?: string, rawFeatured?: string, rawOffset?: string) {
     const limit = this.parseLimit(rawLimit);
+    const offset = Number(rawOffset ?? 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
+      throw new BadRequestException('offset debe ser un entero no negativo válido');
+    }
     const featured = this.parseFeatured(rawFeatured);
     const { rows } = await this.pool.query(
       `
@@ -34,10 +38,10 @@ export class ProjectsService {
         FROM public.proyectos p
         WHERE p.publicado = true
           AND ($2::boolean IS NULL OR p.destacado = $2)
-        ORDER BY p.orden ASC, p.created_at DESC
-        LIMIT $1;
+        ORDER BY p.orden ASC, p.created_at DESC, p.id
+        LIMIT $1 OFFSET $3;
       `,
-      [limit, featured],
+      [limit, featured, offset],
     );
 
     return { data: rows };
