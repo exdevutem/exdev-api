@@ -45,7 +45,8 @@ export class ProjectsService {
           p.destacado,
           COALESCE((
             SELECT json_agg(
-              json_build_object('id', m.id, 'nombre', m.nombre, 'funcion', pm.funcion)
+              json_build_object('id', m.id, 'nombre', m.nombre, 'funcion', pm.funcion,
+                'fecha_inicio', pm.fecha_inicio, 'fecha_fin', pm.fecha_fin)
               ORDER BY m.nombre
             )
             FROM public.proyecto_miembros pm
