@@ -62,8 +62,8 @@ export class MembersController {
 
   @Public()
   @Get()
-  findPublic(@Query('limit') limit?: string) {
-    return this.membersService.findPublic(limit);
+  findPublic(@Query('limit') limit?: string, @Query('offset') offset?: string) {
+    return this.membersService.findPublic(limit, offset);
   }
 
   @Permissions('members.manage')

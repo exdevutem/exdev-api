@@ -31,8 +31,9 @@ export class ProjectsController {
   findPublic(
     @Query('limit') limit?: string,
     @Query('featured') featured?: string,
+    @Query('offset') offset?: string,
   ) {
-    return this.projectsService.findPublic(limit, featured);
+    return this.projectsService.findPublic(limit, featured, offset);
   }
 
   @Permissions('projects.manage')

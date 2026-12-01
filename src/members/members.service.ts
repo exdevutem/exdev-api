@@ -29,8 +29,12 @@ export class MembersService {
     private readonly iam?: IamService,
   ) {}
 
-  async findPublic(rawLimit?: string) {
+  async findPublic(rawLimit?: string, rawOffset?: string) {
     const limit = this.parseLimit(rawLimit);
+    const offset = Number(rawOffset ?? 0);
+    if (!Number.isInteger(offset) || offset < 0 || offset > 2147483647) {
+      throw new BadRequestException('offset debe ser un entero no negativo válido');
+    }
     const { rows } = await this.pool.query(
       `
         SELECT
@@ -48,6 +52,18 @@ export class MembersService {
               AND r.estado = 'activo'
           ), '[]'::json) AS roles,
           COALESCE((
+            SELECT json_agg(json_build_object('nombre', r.nombre, 'estado', mr.estado,
+              'fecha_inicio', mr.asignado_en, 'fecha_fin', mr.finalizado_en) ORDER BY mr.asignado_en DESC)
+            FROM public.miembro_roles mr JOIN public.roles_club r ON r.id = mr.rol_id
+            WHERE mr.miembro_id = m.id AND r.estado = 'activo'
+          ), '[]'::json) AS historial_roles,
+          COALESCE((
+            SELECT json_agg(json_build_object('id', p.id, 'nombre', p.nombre, 'estado', p.estado,
+              'funcion', pm.funcion, 'fecha_inicio', pm.fecha_inicio, 'fecha_fin', pm.fecha_fin) ORDER BY p.nombre, p.id)
+            FROM public.proyecto_miembros pm JOIN public.proyectos p ON p.id = pm.proyecto_id
+            WHERE pm.miembro_id = m.id AND p.publicado
+          ), '[]'::json) AS proyectos,
+          COALESCE((
             SELECT json_agg(e.nombre ORDER BY e.nombre)
             FROM public.miembro_especialidades me
             JOIN public.especialidades e ON e.id = me.especialidad_id
@@ -57,10 +73,10 @@ export class MembersService {
         FROM public.miembros m
         WHERE m.estado = 'activo'
           AND m.perfil_publico = true
-        ORDER BY m.nombre
-        LIMIT $1;
+        ORDER BY m.nombre, m.id
+        LIMIT $1 OFFSET $2;
       `,
-      [limit],
+      [limit, offset],
     );
 
     return { data: rows };
