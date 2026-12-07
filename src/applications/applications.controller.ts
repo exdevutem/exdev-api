@@ -1,5 +1,5 @@
-import { Public, Permissions } from '../auth/iam.service';
-import { Body, Controller, Get, Post, Query } from '@nestjs/common';
+import { Public, Permissions, AuthRequest } from '../auth/iam.service';
+import { Body, Controller, Get, Post, Query, Req } from '@nestjs/common';
 import { ApplicationsService } from './applications.service';
 @Controller('applications')
 export class ApplicationsController {
@@ -12,11 +12,13 @@ export class ApplicationsController {
   @Permissions('applications.read')
   @Get()
   findAll(
+    @Req() req: AuthRequest,
     @Query('limit') limit?: string,
     @Query('offset') offset?: string,
     @Query('estado') state?: string,
     @Query('periodo_id') period?: string,
     @Query('search') search?: string,
+    @Query('mi_voto') myVote?: string,
   ) {
     return this.applicationsService.findAll(
       limit,
@@ -24,6 +26,8 @@ export class ApplicationsController {
       state,
       period,
       search,
+      req.actor.memberId,
+      myVote,
     );
   }
 }
