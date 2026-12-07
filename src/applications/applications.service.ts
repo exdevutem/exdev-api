@@ -195,6 +195,8 @@ export class ApplicationsService {
     state?: string,
     periodId?: string,
     search?: string,
+    memberId?: string,
+    myVote?: string,
   ) {
     if (!/^\d+$/.test(rawLimit) || !/^\d+$/.test(rawOffset))
       throw new BadRequestException('Paginación inválida');
@@ -213,6 +215,11 @@ export class ApplicationsService {
       !['pendiente', 'aceptada', 'rechazada', 'retirada'].includes(state)
     )
       throw new BadRequestException('Estado inválido');
+    if (myVote && !['votado', 'sin_votar'].includes(myVote))
+      throw new BadRequestException('Filtro de voto inválido');
+    if (myVote && !memberId)
+      throw new BadRequestException('Se requiere el miembro autenticado');
+    const voter = memberId ? id(memberId, 'miembro') : null;
     const period = periodId ? id(periodId, 'periodo_id') : null;
     if (search && search.length > 200)
       throw new BadRequestException('La búsqueda es demasiado larga');
@@ -222,13 +229,15 @@ export class ApplicationsService {
         SELECT id, periodo_id, nombre_completo, edad, correo_institucional,
           campus, carrera, anio_ingreso, anio_actual, area_interes1, area_interes2, area_interes3, ayudantias,
           horas_disponibles_semanales, motivo_postulacion, proyecto_idea, portafolio, postulacion_conjunta,
-          pitch, apodo, estado_postulacion, resuelta_en, resuelta_por, created_at, updated_at
+          pitch, apodo, estado_postulacion, resuelta_en, resuelta_por, created_at, updated_at,
+          EXISTS (SELECT 1 FROM public.postulacion_votos v WHERE v.postulacion_id=postulaciones.id AND v.miembro_id=$6::bigint) AS mi_voto_emitido
         FROM public.postulaciones
         WHERE ($3::text IS NULL OR estado_postulacion=$3)
           AND ($4::bigint IS NULL OR periodo_id=$4)
           AND ($5::text IS NULL OR position(lower($5) in lower(nombre_completo || ' ' || correo_institucional))>0)
-      ), page AS (SELECT id,periodo_id,nombre_completo,edad,correo_institucional,campus,carrera,anio_ingreso,anio_actual,area_interes1,area_interes2,area_interes3,ayudantias,horas_disponibles_semanales,motivo_postulacion,proyecto_idea,portafolio,postulacion_conjunta,pitch,apodo,estado_postulacion,resuelta_en,resuelta_por,created_at,updated_at FROM filtered ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2)
-      SELECT (SELECT count(*)::integer FROM filtered) AS total,
+      ), voted AS (SELECT filtered.* FROM filtered WHERE ($7::text IS NULL OR mi_voto_emitido=($7='votado')))
+      , page AS (SELECT id,periodo_id,nombre_completo,edad,correo_institucional,campus,carrera,anio_ingreso,anio_actual,area_interes1,area_interes2,area_interes3,ayudantias,horas_disponibles_semanales,motivo_postulacion,proyecto_idea,portafolio,postulacion_conjunta,pitch,apodo,estado_postulacion,resuelta_en,resuelta_por,created_at,updated_at,mi_voto_emitido FROM voted ORDER BY created_at DESC, id DESC LIMIT $1 OFFSET $2)
+      SELECT (SELECT count(*)::integer FROM voted) AS total,
         COALESCE((SELECT json_agg(json_build_object(
           'id',id::text,'periodo_id',periodo_id::text,'nombre_completo',nombre_completo,'edad',edad,
           'correo_institucional',correo_institucional,'campus',campus,'carrera',carrera,'anio_ingreso',anio_ingreso,
@@ -236,8 +245,16 @@ export class ApplicationsService {
           'ayudantias',ayudantias,'horas_disponibles_semanales',horas_disponibles_semanales,'motivo_postulacion',motivo_postulacion,
           'proyecto_idea',proyecto_idea,'portafolio',portafolio,'postulacion_conjunta',postulacion_conjunta,'pitch',pitch,'apodo',apodo,
           'estado_postulacion',estado_postulacion,'resuelta_en',resuelta_en,'resuelta_por',resuelta_por::text,
-          'created_at',created_at,'updated_at',updated_at) ORDER BY created_at DESC,id DESC) FROM page),'[]'::json) AS postulaciones`,
-        [limit, offset, state || null, period, search?.trim() || null],
+          'created_at',created_at,'updated_at',updated_at,'mi_voto_emitido',mi_voto_emitido) ORDER BY created_at DESC,id DESC) FROM page),'[]'::json) AS postulaciones`,
+        [
+          limit,
+          offset,
+          state || null,
+          period,
+          search?.trim() || null,
+          voter,
+          myVote || null,
+        ],
       );
       const row = result.rows[0];
       return {

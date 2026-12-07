@@ -205,6 +205,8 @@ describe('Administrative CRUD contracts', () => {
         'pendiente',
         '5',
         'Ana',
+        null,
+        null,
       ]);
       expect(pool.query.mock.calls[0][0]).not.toMatch(/rut|SELECT\s+\*/i);
     },
@@ -231,4 +233,19 @@ describe('Administrative CRUD contracts', () => {
       hasMore: false,
     });
   });
+  it.each(['votado', 'sin_votar'])('filters %s for the authenticated member before pagination', async (filter) => {
+    pool.query.mockResolvedValue({ rows: [{ total: 1, postulaciones: [{ id: '2', mi_voto_emitido: filter === 'votado' }] }] });
+    const result = await new ApplicationsService(pool).findAll('10', '0', '', '', '', '99', filter);
+    expect(pool.query.mock.calls[0][1]).toEqual([10, 0, null, null, null, '99', filter]);
+    const sql = pool.query.mock.calls[0][0];
+    expect(sql).toContain('v.miembro_id=$6::bigint');
+    expect(sql).toContain('count(*)::integer FROM voted');
+    expect(sql).toContain('FROM voted ORDER BY');
+    expect(result.postulaciones[0].mi_voto_emitido).toBe(filter === 'votado');
+  });
+  it('rejects invalid vote filters without querying', async () => {
+    await expect(new ApplicationsService(pool).findAll('10', '0', '', '', '', '99', 'otro')).rejects.toMatchObject({ status: 400 });
+    expect(pool.query).not.toHaveBeenCalled();
+  });
+
 });
