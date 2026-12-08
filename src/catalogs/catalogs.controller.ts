@@ -1,4 +1,4 @@
-import { Permissions } from '../auth/iam.service';
+import { Permissions, Public } from '../auth/iam.service';
 import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
 import { CatalogsService } from './catalogs.service';
 @Controller('roles')
@@ -23,6 +23,11 @@ export class RolesController {
 @Controller('specialties')
 export class SpecialtiesController {
   constructor(private readonly catalogs: CatalogsService) {}
+  @Public()
+  @Get('public')
+  findPublic() {
+    return this.catalogs.findActiveSpecialties();
+  }
   @Permissions('specialties.read')
   @Get()
   findAll() {
