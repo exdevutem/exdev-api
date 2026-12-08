@@ -16,6 +16,12 @@ const tables: Record<CatalogKind, string> = {
 @Injectable()
 export class CatalogsService {
   constructor(@Inject(PG_POOL) private readonly pool: Pool) {}
+  async findActiveSpecialties() {
+    const { rows } = await this.pool.query(
+      "SELECT id, nombre FROM public.especialidades WHERE estado = 'activo' ORDER BY nombre, id",
+    );
+    return { data: rows };
+  }
   async findAll(kind: CatalogKind) {
     const { rows } = await this.pool.query(
       `SELECT id,nombre,descripcion,estado FROM public.${tables[kind]} ORDER BY nombre,id`,
